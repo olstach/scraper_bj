@@ -1,4 +1,4 @@
-name: BJ Weekly News Digest
+name: Wiadomości BJ z ostatniego tygodnia
 
 on:
   schedule:
