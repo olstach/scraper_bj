@@ -1,0 +1,33 @@
+name: BJ Weekly News Digest
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"   # Every Monday at 07:00 UTC (09:00 Warsaw time)
+  workflow_dispatch:        # Allow manual runs from the Actions tab
+
+jobs:
+  scrape-and-notify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install ddgs
+
+      - name: Run scraper
+        env:
+          SMTP_USER:      ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD:  ${{ secrets.SMTP_PASSWORD }}
+          EMAIL_TO:       ${{ secrets.EMAIL_TO }}
+          EMAIL_FROM_NAME: "BJ News Digest"
+          # SMTP_HOST and SMTP_PORT default to Gmail — override here if needed:
+          # SMTP_HOST: smtp.office365.com
+          # SMTP_PORT: "587"
+        run: python bj_scraper.py
