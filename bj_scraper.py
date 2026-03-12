@@ -18,8 +18,18 @@ from ddgs import DDGS
 # ── Configuration (from environment variables) ────────────────────────────────
 
 SEARCH_QUERIES = [
+    # Biblioteka Jagiellońska — all declension cases
     "Biblioteka Jagiellońska",
-    '"Biblioteka Jagiellońska"',
+    "Biblioteki Jagiellońskiej",
+    "Bibliotece Jagiellońskiej",
+    "Bibliotekę Jagiellońską",
+    "Biblioteką Jagiellońską",
+    # Jagiellonka — all declension cases
+    "Jagiellonka biblioteka",
+    "Jagiellonki biblioteka",
+    "Jagiellonce biblioteka",
+    "Jagiellonkę biblioteka",
+    "Jagiellonką biblioteka",
 ]
 
 LOOKBACK_DAYS   = 7
@@ -104,23 +114,27 @@ def fetch_news() -> list[dict]:
 # ── Email ─────────────────────────────────────────────────────────────────────
 
 def build_email_body(results: list[dict]) -> tuple[str, str]:
-    """Returns (plain_text, html) tuple."""
-    generated = datetime.now().strftime("%Y-%m-%d %H:%M")
+    """Returns (plain_text, html) tuple. Always sends — empty or not."""
 
-    lines = [
-        "Biblioteka Jagiellońska — tygodniowy przeglad prasy",
-        f"Wygenerowano: {generated}",
-        f"Znaleziono artykulow: {len(results)}",
-        "-" * 60, "",
-    ]
+    if not results:
+        plain = "Nie znaleziono wiadomości o Bibliotece Jagiellońskiej z ubiegłego tygodnia."
+        html  = """<html><body style="font-family:Arial,sans-serif;max-width:700px;margin:auto;padding:24px;">
+            <h2 style="color:#333;">Biblioteka Jagiellońska — przegląd prasy</h2>
+            <p style="color:#555;">Nie znaleziono wiadomości o Bibliotece Jagiellońskiej z ubiegłego tygodnia.</p>
+            <p style="color:#aaa;font-size:11px;margin-top:32px;">Wiadomość wygenerowana automatycznie (GitHub Actions)</p>
+        </body></html>"""
+        return plain, html
+
+    # There are results
+    lines = ["Znaleziono następujące wiadomości o Bibliotece Jagiellońskiej z ubiegłego tygodnia:", ""]
     for a in results:
-        lines += [f"* {a['title']}", f"  {a['source']}  |  {a['date']}", f"  {a['url']}", f"  {a['summary']}", ""]
+        lines += [a["title"], a["url"], ""]
     plain = "\n".join(lines)
 
     articles_html = ""
     for a in results:
         articles_html += f"""
-        <div style="margin-bottom:24px;border-bottom:1px solid #e0e0e0;padding-bottom:16px;">
+        <div style="margin-bottom:20px;border-bottom:1px solid #e0e0e0;padding-bottom:16px;">
             <a href="{a['url']}" style="font-size:16px;font-weight:bold;color:#1a0dab;text-decoration:none;">{a['title']}</a>
             <div style="color:#666;font-size:12px;margin:4px 0;">{a['source']} &nbsp;·&nbsp; {a['date']}</div>
             <div style="font-size:14px;color:#333;margin-top:6px;">{a['summary']}</div>
@@ -128,7 +142,7 @@ def build_email_body(results: list[dict]) -> tuple[str, str]:
 
     html = f"""<html><body style="font-family:Arial,sans-serif;max-width:700px;margin:auto;padding:24px;">
         <h2 style="color:#333;">Biblioteka Jagiellońska — przegląd prasy</h2>
-        <p style="color:#666;font-size:13px;">Wygenerowano: {generated} &nbsp;·&nbsp; Artykułów: {len(results)}</p>
+        <p style="color:#555;">Znaleziono następujące wiadomości o Bibliotece Jagiellońskiej z ubiegłego tygodnia:</p>
         <hr style="border:none;border-top:2px solid #eee;margin:16px 0;">
         {articles_html}
         <p style="color:#aaa;font-size:11px;margin-top:32px;">Wiadomość wygenerowana automatycznie (GitHub Actions)</p>
@@ -145,8 +159,13 @@ def send_email(results: list[dict]) -> None:
     recipients = [addr.strip() for addr in EMAIL_TO.split(";") if addr.strip()]
     plain, html = build_email_body(results)
 
+    if results:
+        subject = f"[BJ News] Znaleziono {len(results)} wiadomości — {datetime.now().strftime('%Y-%m-%d')}"
+    else:
+        subject = f"[BJ News] Brak wiadomości — {datetime.now().strftime('%Y-%m-%d')}"
+
     msg = MIMEMultipart("alternative")
-    msg["Subject"] = f"[BJ News] Tygodniowy przeglad – {len(results)} artykulow ({datetime.now().strftime('%Y-%m-%d')})"
+    msg["Subject"] = subject
     msg["From"]    = f"{EMAIL_FROM_NAME} <{SMTP_USER}>"
     msg["To"]      = ", ".join(recipients)
     msg.attach(MIMEText(plain, "plain", "utf-8"))
@@ -165,9 +184,6 @@ def send_email(results: list[dict]) -> None:
 def main() -> None:
     log.info("── BJ scraper starting ──")
     results = fetch_news()
-    if not results:
-        log.info("No recent results — no email sent.")
-        return
     send_email(results)
     log.info("── Done ──")
 
